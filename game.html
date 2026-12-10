@@ -72,7 +72,7 @@ a{color:var(--or)}
   <button id="bZin" class="tch">+</button><button id="bZout" class="tch">−</button>
   <button id="bBreath" class="tch">حبس النفس</button>
   <button id="bBino">ثنائي</button><button id="bCall">نداء</button>
-  <button id="bRel">تلقيم</button><button id="bCrouch">انحناء</button>
+  <button id="bDial">تصفير</button><button id="bRel">تلقيم</button><button id="bCrouch">انحناء</button>
   <button id="bCal" style="display:none">معايرة</button>
   <button id="bMenu">☰</button>
 </div>
@@ -91,6 +91,8 @@ a{color:var(--or)}
   <div class="row">
     <label class="sw"><input type="checkbox" id="oBism" checked> تذكير التسمية عند الإطلاق</label>
     <label class="sw"><input type="checkbox" id="oCam" checked> لقطة الرصاصة البطيئة</label>
+    <label class="sw"><input type="checkbox" id="oReal" checked> تكبير حقيقي للمنظار (مقياس 1:1 للعين)</label>
+    <label class="sw"><input type="checkbox" id="oAid"> مساعد رؤية الطرائد البعيدة (تدريب)</label>
     <label class="sw"><input type="checkbox" id="oSnd" checked> الصوت</label>
     <label class="sw">الحساسية <input type="range" id="oSens" min="0.3" max="2.5" step="0.1" value="1"></label>
     <label class="sw">خط العرض <input type="range" id="oLat" min="-70" max="70" step="1" value="25"> <span id="latV"></span></label>
@@ -166,7 +168,7 @@ opts($('#mapSel'),MAPS,'map',o=>o.d);opts($('#todSel'),TOD,'tod',o=>'');
 opts($('#wSel'),Object.fromEntries(WEAPONS.map(w=>[w.id,w])),'w',o=>o.d);
 opts($('#rigSel'),RIGS,'rig',o=>o.d);
 $('#trigSel').innerHTML=Object.entries(TRIG).map(([k,n])=>`<label class="sw"><input type="checkbox" value="${k}" ${S.trig.includes(k)?'checked':''}> ${n}</label>`).join('');
-$('#oBism').checked=S.bism;$('#oCam').checked=S.cam;$('#oSnd').checked=S.snd;$('#oSens').value=S.sens;$('#oLat').value=S.lat;const latTxt=()=>{const v=+$('#oLat').value;$('#latV').textContent=`${Math.abs(v)}° ${v>=0?'شمالًا':'جنوبًا'}`};$('#oLat').oninput=latTxt;latTxt();
+$('#oBism').checked=S.bism;$('#oReal').checked=S.real!==false;$('#oAid').checked=!!S.aid;$('#oCam').checked=S.cam;$('#oSnd').checked=S.snd;$('#oSens').value=S.sens;$('#oLat').value=S.lat;const latTxt=()=>{const v=+$('#oLat').value;$('#latV').textContent=`${Math.abs(v)}° ${v>=0?'شمالًا':'جنوبًا'}`};$('#oLat').oninput=latTxt;latTxt();
 
 /* ---------- STATE ---------- */
 const cv=$('#c'),g=cv.getContext('2d');let W=0,H=0,DPR=1;
@@ -183,7 +185,7 @@ function gen(){
  M=MAPS[S.map];WP=WEAPONS.find(w=>w.id===S.w);props=[];ani=[];fx=[];
  cam.x=cam.z=0;cam.yaw=rnd(0,6.28);cam.pitch=0;score=0;shots=hits=0;huntT=0;
  ammo=WP.mag;zoom=WP.zoom[0];
- wind={dir:rnd(0,6.28),spd:rnd(1,7)};
+ wind={dir:rnd(0,6.28),spd:rnd(1,7)};setAir();
  for(const[t,n] of Object.entries(M.props))for(let i=0;i<n;i++){
   const near=t==='grass'?140:650,r=t==='grass'?rnd(4,near):rnd(15,near),a=rnd(0,6.28);
   props.push({t,x:cam.x+Math.sin(a)*r,z:cam.z+Math.cos(a)*r,s:rnd(.7,1.4),k:Math.random()});}
@@ -205,7 +207,15 @@ function proj(x,y,z){const dx=x-cam.x,dy=y-cam.y,dz=z-cam.z,X=dx*cy-dz*sy,Z=dx*s
  if(Z2<.4)return null;return{x:W/2+F*X/Z2,y:H/2-F*Y2/Z2,s:F/Z2,d:Z2}}
 
 /* ---------- BALLISTICS ---------- */
-const tof=(w,r)=>(Math.exp(w.k*r)-1)/(w.k*w.v0), drop=(w,r)=>{const t=tof(w,r);return 4.905*t*t};
+const zr=w=>w.dz||w.zero;
+// Sight-to-bore angle: the factory zero was set in standard air; a turret dial is solved for the air you are in now (like a ballistic app).
+const compAng=w=>w.dz?drop(w,w.dz)/w.dz:drop(w,w.zero,1)/w.zero;
+// Air: density ratio vs ICAO standard (15C, sea level) scales drag; powder temperature shifts muzzle velocity (~0.3 m/s per C).
+// The rifle was zeroed in standard air, so the zero itself uses std=true.
+let air={T:15,alt:0,rho:1,dv:0};
+function setAir(){const base={desert:[36,250],mount:[8,2600],forest:[4,400],wet:[18,5]}[S.map],dT={dawn:-7,noon:5,dusk:-2,fog:-4}[S.tod]||0;
+ air.T=base[0]+dT;air.alt=base[1];air.rho=Math.exp(-air.alt/8400)*288.15/(273.15+air.T);air.dv=(air.T-15)*.3}
+const tof=(w,r,std)=>{const k=w.k*(std?1:air.rho),v=w.v0+(std?0:air.dv);return(Math.exp(k*r)-1)/(k*v)}, drop=(w,r,std)=>{const t=tof(w,r,std);return 4.905*t*t};
 function aimDir(yaw,pitch){return{x:Math.cos(pitch)*Math.sin(yaw),y:Math.sin(pitch),z:Math.cos(pitch)*Math.cos(yaw)}}
 function windCross(yaw){return wind.spd*Math.sin(wind.dir-yaw)}
 // Earth rotation (Coriolis + Eotvos) and spin drift (Magnus effect + gyroscopic yaw of repose, Litz empirical fit)
@@ -214,7 +224,11 @@ function extraDrift(w,yaw,r){const t=tof(w,r),lat=(S.lat||0)*D2R;
  const spin=w.sg?1.25*(w.sg+1.2)*Math.pow(t,1.83)*.0254*(w.tw||1):0;
  const corH=OMEGA*r*t*Math.sin(lat),corV=OMEGA*r*t*Math.cos(lat)*Math.sin(yaw);
  return{spin,corH,corV,h:spin+corH}}
-function impactAt(w,yaw,pitch,r){const d=aimDir(yaw,pitch),t=tof(w,r),comp=drop(w,w.zero)/w.zero,yo=r*comp-drop(w,r),dr=windCross(yaw)*(t-r/w.v0)*(w.cls==='shot'?3:1)+extraDrift(w,yaw,r).h,ev=extraDrift(w,yaw,r).corV;
+// Cant: tilting the rifle rotates the bore's upward zero angle sideways (impact goes low and toward the tilt).
+// Aerodynamic jump: a crosswind on a spinning bullet kicks it vertically (~0.065 mrad per m/s; right twist: wind from the left lifts it).
+let cant=0;
+function impactAt(w,yaw,pitch,r){const d=aimDir(yaw,pitch),t=tof(w,r),comp=compAng(w),wc=windCross(yaw),aj=w.sg?6.5e-5*wc*(w.tw||1)*r:0,
+ yo=r*comp*Math.cos(cant)-drop(w,r)+aj,dr=wc*(t-r/(w.v0+air.dv))*(w.cls==='shot'?3:1)+extraDrift(w,yaw,r).h+r*comp*Math.sin(cant),ev=extraDrift(w,yaw,r).corV;
  return{x:cam.x+d.x*r+Math.cos(yaw)*dr,y:cam.y+d.y*r+yo+ev,z:cam.z+d.z*r-Math.sin(yaw)*dr,t}}
 function headPos(a){const o=a.o,L=o.len,legH=o.hgt*.55,bR=o.hgt*.22;return a.st==='graze'?{x:L*.62,y:legH*.35}:{x:L*.6,y:o.hgt*1.12+bR*.2}}
 function hitTest(a,yaw,pitch,w){
@@ -245,7 +259,7 @@ function tone(f1,f2,dur,type='sine',vol=.3,delay=0){const a=ac();if(!a)return;co
 /* ---------- UI ---------- */
 let toastT=0;function toast(m,sub=''){const e=$('#toast');e.innerHTML='';e.append(m);if(sub){const s=document.createElement('small');s.textContent=sub;e.append(s)}e.style.opacity=1;toastT=3.2}
 function hud(){$('#wn').textContent=WP.n;$('#am').innerHTML=Array.from({length:WP.mag},(_,i)=>`<i class="${i<ammo?'':'e'}"></i>`).join('');
- $('#st').textContent=(reloading>0?'يلقّم… ':'')+(crouch?'منحنٍ ':'')+(scoped?`×${zoom.toFixed(1)}`:bino?'منظار ثنائي ×8':'');
+ $('#st').textContent=(reloading>0?'يلقّم… ':'')+(WP.dz?`برج ${WP.dz}م `:'')+(sensor!=='none'&&sensor!=='gyro'?`[${{compass:'بوصلة',cam:'تسارع+كاميرا',accel:'تسارع'}[sensor]}] `:'')+(crouch?'منحنٍ ':'')+(scoped?`×${zoom.toFixed(1)}`:bino?'منظار ثنائي ×8':'');
  $('#sc').textContent=Math.round(score);const rel=((wind.dir-cam.yaw)/D2R+720)%360;
  $('#wd').textContent=`رياح ${wind.spd.toFixed(1)} م/ث ${'↑↗→↘↓↙←↖'[Math.round(rel/45)%8]}`;
  const m=Math.floor(huntT/60);$('#tm').textContent=`${m}:${String(Math.floor(huntT%60)).padStart(2,'0')} · إصابات ${hits}/${shots}`;
@@ -337,8 +351,11 @@ function updAnimal(a,dt,noiseR,wv){
 
 /* ---------- RENDER ---------- */
 function ridge(az,amp,seed){return amp*(Math.sin(az*3+seed)*.5+Math.sin(az*7.3+seed*2)*.3+Math.sin(az*17+seed)*.12+.6)}
+let curFov=baseFov;
+// Angle the display covers at the eye: phone ~15cm at 35cm, desktop monitor at 60cm, phone in a scope tube seen through a magnifier ~45deg
+function screenFov(){if(S.rig==='scope')return 45*D2R;const coarse=matchMedia('(pointer:coarse)').matches,cm=W*(coarse?.017:.026),eye=coarse?35:60;return 2*Math.atan(cm/2/eye)}
 function render(){
- const ar=S.rig==='ar',fov=scoped?baseFov/zoom:bino?baseFov/8:baseFov;setView(fov);
+ const ar=S.rig==='ar',ref=S.real!==false?screenFov():baseFov,fov=scoped?ref/zoom:bino?ref/8:baseFov;curFov=fov;setView(fov);
  g.clearRect(0,0,W,H);
  const hy=H/2+F*Math.tan(VP),T=TOD[S.tod];
  if(!ar){
@@ -389,6 +406,8 @@ function drawAnimal(a,q){
  g.scale(s*fxE*dir,s);
  if(o.s==='q')quad(a,o);else if(o.s==='h')hare(a,o);else bird(a,o,s);
  g.restore();
+ if(S.aid&&(bino||scoped)&&a.st!=='dead'&&s*o.len<40){const hw=Math.max(10,s*o.len*.7),hh=Math.max(8,s*(o.hgt||o.len)*.9),cx=q.x,cy2=q.y-hh*.6,c=5;g.strokeStyle=a.young?'#7fd0ff':'#ff5a1f';g.lineWidth=1.5;g.beginPath();
+  for(const[sx,sy2] of[[-1,-1],[1,-1],[-1,1],[1,1]]){g.moveTo(cx+sx*hw,cy2+sy2*hh-sy2*c);g.lineTo(cx+sx*hw,cy2+sy2*hh);g.lineTo(cx+sx*hw-sx*c,cy2+sy2*hh)}g.stroke()}
  if((bino||scoped)&&s>6&&a.st!=='dead'){g.fillStyle='#fff';g.font='600 12px "IBM Plex Sans Arabic"';g.textAlign='center';const r=Math.hypot(a.x-cam.x,a.z-cam.z);
   if(bino)g.fillText(`${o.n}${a.young?' (صغير)':''} · ${Math.round(r)}م`,q.x,q.y-s*(o.hgt||o.len)*1.5-6)}}
 function quad(a,o){const L=o.len,H0=o.hgt,legH=H0*.55,bR=H0*.22,run=a.v>3,sw=Math.sin(a.ph)*(run?.5:.25)*(a.v>0?1:0);
@@ -435,7 +454,7 @@ function drawFx(f,q){if(f.t==='dust'){g.fillStyle=`rgba(200,170,120,${f.life/1.2
 function drawCross(){const x=W/2,y=H/2;g.strokeStyle='#fff';g.lineWidth=1.5;g.shadowColor='#000';g.shadowBlur=3;g.beginPath();
  if(WP.cls==='shot'){g.arc(x,y,F*(WP.spr||.02),0,6.3)}else{g.moveTo(x-14,y);g.lineTo(x-5,y);g.moveTo(x+5,y);g.lineTo(x+14,y);g.moveTo(x,y-14);g.lineTo(x,y-5);g.moveTo(x,y+5);g.lineTo(x,y+14)}g.stroke();
  g.fillStyle=WP.cls==='shot'?'#fff':'#ff5a1f';g.beginPath();g.arc(x,y,2,0,6.3);g.fill();g.shadowBlur=0;}
-function rangeUnder(){let best=null;for(const a of ani){if(a.st==='dead')continue;const q=proj(a.x,a.y+(a.o.hgt||a.o.len)*.5,a.z);if(!q)continue;const rad=q.s*(a.o.len*.6);const dy=q.y-H/2;if(Math.abs(q.x-W/2)<Math.max(rad,6)&&dy>-Math.max(rad*1.2,6)&&dy<H*.3&&(!best||q.d<best.d))best={d:Math.hypot(a.x-cam.x,a.z-cam.z,a.y-cam.y),a}}return best}
+function rangeUnder(){let best=null;for(const a of ani){if(a.st==='dead')continue;const q=proj(a.x,a.y+(a.o.hgt||a.o.len)*.5,a.z);if(!q)continue;const rad=q.s*(a.o.len*.6);const dy=q.y-H/2;if(Math.abs(q.x-W/2)<Math.max(rad*1.3,Math.min(W,H)*.18)&&dy>-Math.max(rad*1.2,6)&&dy<H*.3&&(!best||q.d<best.d))best={d:Math.hypot(a.x-cam.x,a.z-cam.z,a.y-cam.y),a}}return best}
 function drawScope(){const R=Math.min(W,H)*(S.rig==='scope'?.49:.44),x=W/2,y=H/2;
  g.fillStyle='#000';g.beginPath();g.rect(0,0,W,H);g.moveTo(x+R,y);g.arc(x,y,R,0,Math.PI*2,true);g.fill();
  const rg=g.createRadialGradient(x,y,R*.8,x,y,R);rg.addColorStop(0,'#0000');rg.addColorStop(1,'#000c');g.fillStyle=rg;g.beginPath();g.arc(x,y,R,0,6.3);g.fill();
@@ -444,14 +463,18 @@ function drawScope(){const R=Math.min(W,H)*(S.rig==='scope'?.49:.44),x=W/2,y=H/2
  // mil-dots (1 mil = .001 rad) scaled to F
  g.fillStyle='#111';for(let i=1;i<=5;i++){const d=R*.06*i;for(const[a,b] of(WP.bdc?[[d,0],[-d,0],[0,-d]]:[[d,0],[-d,0],[0,d],[0,-d]])){g.beginPath();g.arc(x+a,y+b,2,0,6.3);g.fill()}}
  g.fillStyle='#ff3b14';g.beginPath();g.arc(x,y,2.2,0,6.3);g.fill();
- if(WP.bdc){const c=drop(WP,WP.zero)/WP.zero;g.font='600 11px monospace';g.textAlign='left';for(let r=200;r<=1000;r+=100){const yy=y+F*(drop(WP,r)/r-c);if(yy>y+R*.9)break;const w=r%200?7:13;g.fillStyle='#111';g.fillRect(x-w,yy-1,w*2,2);if(r%200===0){g.fillStyle='#ff3b14';g.fillText(r/100,x+w+4,yy+4)}}}
+ if(WP.bdc&&!WP.dz){const c=compAng(WP);g.font='600 11px monospace';g.textAlign='left';for(let r=200;r<=1000;r+=100){const yy=y+F*(drop(WP,r)/r-c);if(yy>y+R*.9)break;const w=r%200?7:13;g.fillStyle='#111';g.fillRect(x-w,yy-1,w*2,2);if(r%200===0){g.fillStyle='#ff3b14';g.fillText(r/100,x+w+4,yy+4)}}}
  const t=rangeUnder();g.font='600 14px "IBM Plex Sans Arabic"';g.textAlign='center';g.fillStyle='#ffb08a';
- const parts=[`×${zoom.toFixed(1)}`];if(t){parts.push(`${Math.round(t.d)}م`);const dm=(drop(WP,t.d)-t.d*drop(WP,WP.zero)/WP.zero);parts.push(`${dm>0?'سقوط':'ارتفاع'} ${Math.abs(dm*100|0)}سم`);if(t.a.v>2)parts.push(`تقدّم ${(t.a.v*tof(WP,t.d)).toFixed(1)}م`)}
+ const parts=[`×${zoom.toFixed(1)}`];if(WP.dz)parts.push(`برج ${WP.dz}م`);if(t){parts.push(`${Math.round(t.d)}م`);const dm=(drop(WP,t.d)-t.d*compAng(WP));parts.push(`${dm>0?'سقوط':'ارتفاع'} ${Math.abs(dm*100|0)}سم`);if(t.a.v>2)parts.push(`تقدّم ${(t.a.v*tof(WP,t.d)).toFixed(1)}م`)}
  g.fillText(parts.join('  ·  '),x,y+R*.78);
  if(t&&t.d>150&&WP.cls!=='shot'){const e=extraDrift(WP,VY,t.d),wd=windCross(VY)*(tof(WP,t.d)-t.d/WP.v0),cm=v=>`${Math.abs(v*100).toFixed(v*100>-10&&v*100<10?1:0)}سم ${v>=0?'يمين':'يسار'}`;
   g.font='500 12px "IBM Plex Sans Arabic"';g.fillStyle='#ffd2b8';
   g.fillText(`ريح ${cm(wd)}  ·  دوراني ${cm(e.spin)}  ·  كوريوليس ${cm(e.corH)} / ${e.corV>=0?'أعلى':'أسفل'} ${Math.abs(e.corV*100).toFixed(1)}سم`,x,y+R*.86)}
- if(holding){g.fillStyle='#ffffff99';g.fillRect(x-40,y-R*.8,80*(1-breath/4),4)}}
+ if(holding){g.fillStyle='#ffffff99';g.fillRect(x-40,y-R*.8,80*(1-breath/4),4)}
+ {const bw=70,by=y-R*.68,cd=cant/D2R,bx=x+clamp(cd*6,-bw/2+6,bw/2-6);g.fillStyle='#0008';g.fillRect(x-bw/2,by-7,bw,14);g.strokeStyle='#ffffff55';g.strokeRect(x-bw/2,by-7,bw,14);g.fillStyle=Math.abs(cd)<1?'#9be37a':'#ff5a1f';g.beginPath();g.arc(bx,by,5,0,6.3);g.fill();
+  g.font='500 11px "IBM Plex Sans Arabic"';g.fillStyle='#ffd2b8';g.textAlign='center';g.fillText(`ميلان ${cd.toFixed(1)}°`,x,by-11)}
+ if(t&&t.d>150&&WP.cls!=='shot'){g.font='500 12px "IBM Plex Sans Arabic"';g.fillStyle='#ffd2b8';const wc=windCross(VY),aj=WP.sg?6.5e-5*wc*t.d*100:0;
+  g.fillText(`هواء ${Math.round(air.T)}°م · ارتفاع ${air.alt}م · كثافة ${(air.rho*100).toFixed(0)}% · فوهة ${Math.round(WP.v0+air.dv)}م/ث · قفزة هوائية ${aj>=0?'أعلى':'أسفل'} ${Math.abs(aj).toFixed(1)}سم`,x,y+R*.94)}}
 function drawBino(){const R=Math.min(W,H)*.4,x=W/2,y=H/2;g.fillStyle='#000';g.beginPath();g.rect(0,0,W,H);g.moveTo(x-R*.62+R,y);g.arc(x-R*.62,y,R,0,Math.PI*2,true);g.moveTo(x+R*.62+R,y);g.arc(x+R*.62,y,R,0,Math.PI*2,true);g.fill('evenodd');
  const t=rangeUnder();if(t){g.fillStyle='#fff';g.font='700 16px "Reem Kufi"';g.textAlign='center';g.fillText(`${t.a.o.n} · ${Math.round(t.d)}م · ${t.a.young?'صغير — لا يُصاد':'حلال ✓'}`,x,y+R*.85)}}
 function drawKillcam(){const k=killcam,p=Math.min(1,k.t/1.4),q=proj(k.e.P.x,k.e.P.y,k.e.P.z);
@@ -462,7 +485,7 @@ function drawKillcam(){const k=killcam,p=Math.min(1,k.t/1.4),q=proj(k.e.P.x,k.e.
 
 /* ---------- INPUT ---------- */
 const input={mx:0,mz:0};
-function look(dx,dy){if(gyroOn)return;const k=.0022*S.sens/(scoped?zoom:bino?8:1);cam.yaw+=dx*k;cam.pitch=clamp(cam.pitch-dy*k,-1.2,1.2)}
+function look(dx,dy){if(gyroOn&&sensor!=='accel')return;if(sensor==='accel'){cam.yaw+=dx*.0022*S.sens*(curFov/baseFov);return}const k=.0022*S.sens*(curFov/baseFov);cam.yaw+=dx*k;cam.pitch=clamp(cam.pitch-dy*k,-1.2,1.2)}
 let drag=null;
 cv.addEventListener('pointerdown',e=>{ac();if(!running)return;
  if(e.pointerType==='mouse'){if(document.pointerLockElement!==cv&&cv.requestPointerLock){try{cv.requestPointerLock()}catch(_){}}if(e.button===0)fire();if(e.button===2)toggleScope();return}
@@ -476,10 +499,10 @@ cv.addEventListener('wheel',e=>{if(scoped){zoom=clamp(zoom*(e.deltaY<0?1.15:1/1.
 const keys={};
 addEventListener('keydown',e=>{ac();if(!running){return}const k=e.key.toLowerCase();keys[k]=1;
  if(k==='escape'){openMenu();return}
- if(k==='r')reload();else if(k==='b'){bino=!bino;scoped=false;hud()}else if(k==='c')doCall();else if(k==='q')toggleScope();
+ if(k==='r')reload();else if(k==='t')dial();else if(k==='b'){bino=!bino;scoped=false;hud()}else if(k==='c')doCall();else if(k==='q')toggleScope();
  else if(k==='shift'){if(breathCD<=0)holding=true}else if(k==='control'){crouch=!crouch;hud()}
  else if(k===' '||k==='enter')fire();
- else if(S.trig.includes('key')&&!'wasdrbcqfz'.includes(k)&&k.length>0&&(S.rig!=='hand'||/audio|volume|media/i.test(e.key)))fire();
+ else if(S.trig.includes('key')&&!'wasdrbcqfzt'.includes(k)&&k.length>0&&(S.rig!=='hand'||/audio|volume|media/i.test(e.key)))fire();
  if(k==='z'&&scoped){zoom=clamp(zoom*1.25,WP.zoom[0],WP.zoom[1]);hud()}if(k==='x'&&scoped){zoom=clamp(zoom/1.25,WP.zoom[0],WP.zoom[1]);hud()}
  movKeys()});
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=0;if(k==='shift')holding=false;movKeys()});
@@ -492,7 +515,10 @@ function doCall(){if(callCD>0){toast('انتظر قبل النداء التال�
  if(c==='duck')spawnFlock(M.birds[Math.floor(Math.random()*M.birds.length)]);
  toast(`نداء ${o.n}`,n?`${n} تستجيب وتقترب`:c==='duck'?'سرب يقترب':'لا استجابة الآن')}
 const btn=(id,f)=>$(id).addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();ac();f(e)});
-btn('#fire',fire);btn('#bScope',toggleScope);btn('#bRel',reload);btn('#bCall',doCall);
+function dial(){if(!scoped&&!bino){toast('افتح المنظار أولًا');return}const t=rangeUnder();
+ if(t&&WP.cls!=='shot'){WP.dz=clamp(Math.round(t.d/25)*25,WP.zero,1000);toast(`ضبط برج الارتفاع على ${WP.dz}م`,'صوّب مباشرة على المنطقة الحيوية')}
+ else{delete WP.dz;toast(`عودة إلى التصفير الأساسي ${WP.zero}م`)}tone(1200,1100,.03,'square',.08);hud()}
+btn('#fire',fire);btn('#bDial',dial);btn('#bScope',toggleScope);btn('#bRel',reload);btn('#bCall',doCall);
 btn('#bBino',()=>{bino=!bino;scoped=false;$('#bBino').classList.toggle('on',bino);hud()});
 btn('#bCrouch',()=>{crouch=!crouch;$('#bCrouch').classList.toggle('on',crouch);hud()});
 btn('#bZin',()=>{zoom=clamp(zoom*1.3,WP.zoom[0],WP.zoom[1]);hud()});btn('#bZout',()=>{zoom=clamp(zoom/1.3,WP.zoom[0],WP.zoom[1]);hud()});
@@ -521,13 +547,35 @@ function onOri(e){if(e.alpha==null)return;const x=e.beta*D2R,y=e.alpha*D2R,z=-e.
  const [qx,qy,qz,qw]=q,v=[0,0,-1],ix=qw*v[0]+qy*v[2]-qz*v[1],iy=qw*v[1]+qz*v[0]-qx*v[2],iz=qw*v[2]+qx*v[1]-qy*v[0],iw=-qx*v[0]-qy*v[1]-qz*v[2];
  const fx_=ix*qw+iw*-qx+iy*-qz-iz*-qy,fy=iy*qw+iw*-qy+iz*-qx-ix*-qz,fz=iz*qw+iw*-qz+ix*-qy-iy*-qx;
  rawYaw=Math.atan2(fx_,-fz);rawPitch=Math.asin(clamp(fy,-1,1));
- if(sYaw===null){sYaw=rawYaw;sPitch=rawPitch}const k=scoped?.18:.35;let d=rawYaw-sYaw;d=Math.atan2(Math.sin(d),Math.cos(d));sYaw+=d*k;sPitch+=(rawPitch-sPitch)*k;
+ {const v=[1,0,0],jx=qw*v[0]+qy*v[2]-qz*v[1],jy=qw*v[1]+qz*v[0]-qx*v[2],jz=qw*v[2]+qx*v[1]-qy*v[0],jw=-qx*v[0]-qy*v[1]-qz*v[2],ry=jy*qw+jw*-qy+jz*-qx-jx*-qz;cant+=(Math.asin(clamp(-ry,-1,1))-cant)*.3}
+ if(sYaw===null){sYaw=rawYaw;sPitch=rawPitch}const k=(scoped?.18:.35)*(sensor==='compass'?.4:1);let d=rawYaw-sYaw;d=Math.atan2(Math.sin(d),Math.cos(d));sYaw+=d*k;sPitch+=(rawPitch-sPitch)*k;
  cam.yaw=sYaw-yaw0;cam.pitch=clamp(sPitch,-1.3,1.3)}
-function calibrate(){yaw0=sYaw||0;yaw0-=0;toast('تمت المعايرة','اتجاهك الحالي صار مركز الساحة')}
-async function startGyro(){try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw 0}
- addEventListener('deviceorientation',onOri);gyroOn=true;$('#bCal').style.display='';
- setTimeout(()=>{if(sYaw===null){gyroOn=false;toast('الجيروسكوب غير متاح هنا','استخدم السحب أو الفأرة — أو شغّل البرنامج من رابطه المستقل على الجوال')}},1500)}
- catch(e){gyroOn=false;toast('لم يُسمح بالحساسات','سيعمل التصويب باللمس')}}
+function calibrate(){if(sensor==='gyro'||sensor==='compass')yaw0=sYaw||0;else pitch0=gP;toast('تمت المعايرة',sensor==='gyro'||sensor==='compass'?'اتجاهك الحالي صار مركز الساحة':'زاوية تركيب الجوال صارت الأفق')}
+/* Sensor fallback chain: 1 gyroscope-fused orientation, 2 magnetometer compass + accelerometer,
+   3 accelerometer (pitch + cant from gravity) + rear-camera optical flow for left/right, 4 accelerometer + touch. */
+let sensor='none',gP=0,pitch0=0;
+const SENS_N={gyro:'الجيروسكوب',compass:'البوصلة المغناطيسية + مقياس التسارع',cam:'مقياس التسارع + تتبع الكاميرا',accel:'مقياس التسارع + السحب للالتفات'};
+function probe(ev,ok){return new Promise(res=>{let done=false;const h=e=>{if(!done&&ok(e)){done=true;removeEventListener(ev,h);res(true)}};addEventListener(ev,h);setTimeout(()=>{if(!done){removeEventListener(ev,h);res(false)}},1300)})}
+function useSensor(m){sensor=m;gyroOn=true;$('#bCal').style.display='';toast(`التصويب بـ${SENS_N[m]}`,m==='gyro'?'':'لا يوجد جيروسكوب — استُخدم الحساس البديل. اضغط «معايرة» وأنت مصوّب على هدف ثابت')}
+async function startGyro(){
+ for(const E of [window.DeviceOrientationEvent,window.DeviceMotionEvent])if(E&&E.requestPermission){try{await E.requestPermission()}catch(e){}}
+ if(await probe('deviceorientation',e=>e.alpha!=null&&e.beta!=null)){addEventListener('deviceorientation',onOri);useSensor('gyro');return}
+ if(await probe('deviceorientationabsolute',e=>e.alpha!=null)){addEventListener('deviceorientationabsolute',onOri);useSensor('compass');return}
+ if(await probe('devicemotion',e=>e.accelerationIncludingGravity&&e.accelerationIncludingGravity.z!=null)){addEventListener('devicemotion',onGrav);useSensor(await startFlow()?'cam':'accel');return}
+ gyroOn=false;sensor='none';toast('لا توجد حساسات حركة متاحة','التصويب باللمس أو يد التحكم — أو افتح البرنامج من رابطه المستقل على الجوال')}
+// Accelerometer: gravity gives absolute pitch and cant. iOS reports the opposite sign to Android.
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function onGrav(e){const a=e.accelerationIncludingGravity;if(!a||a.x==null)return;const sg=IOS?-1:1,x=a.x*sg,y=a.y*sg,z=a.z*sg;
+ const ang=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*D2R;let c=Math.atan2(x,y)-ang;c=Math.atan2(Math.sin(c),Math.cos(c));
+ gP+=(Math.atan2(z,Math.hypot(x,y))-gP)*(scoped?.12:.25);cam.pitch=clamp(gP-pitch0,-1.3,1.3);cant+=(-c-cant)*.2}
+// Rear camera optical flow: match the image's column-brightness profile against a key frame; shift in pixels x degrees-per-pixel = turn.
+async function startFlow(){try{const v=$('#v');if(!v.srcObject){v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:320,height:240},audio:false});await v.play()}
+ const N=160,M=120,FOVH=63*D2R,c=document.createElement('canvas');c.width=N;c.height=M;const cx=c.getContext('2d',{willReadFrequently:true});let ref=null;
+ (function tick(){if(sensor==='cam'&&v.readyState>=2){cx.drawImage(v,0,0,N,M);const d=cx.getImageData(0,0,N,M).data,col=new Float32Array(N);
+   for(let j=0;j<M;j+=2)for(let i=0;i<N;i++){const o=(j*N+i)*4;col[i]+=d[o]+2*d[o+1]+d[o+2]}let m=0;for(const q of col)m+=q;m/=N;for(let i=0;i<N;i++)col[i]-=m;
+   if(!ref)ref=col;else{let best=0,be=Infinity,E=[];for(let sh=-20;sh<=20;sh++){let e=0;for(let i=24;i<N-24;i++){const q=col[i]-ref[i+sh];e+=q*q}E[sh+20]=e;if(e<be){be=e;best=sh}}
+    if(best!==0&&Math.abs(best)<20&&be<.7*E[20]){const a=E[best+19],b=E[best+20],cc=E[best+21],den=a-2*b+cc,sub=den>0?.5*(a-cc)/den:0;if(running)cam.yaw+=(best+sub)*FOVH/N;ref=col}}}
+  requestAnimationFrame(tick)})();return true}catch(e){return false}}
 async function startAR(){const v=$('#v');try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});v.srcObject=s;v.style.display='block';await v.play()}
  catch(e){S.rig='hand';toast('الكاميرا غير متاحة','افتح البرنامج من رابطه المستقل (https) على الجوال لتفعيل الواقع المعزز')}}
 async function startMic(){try{const a=ac(),s=await navigator.mediaDevices.getUserMedia({audio:true}),src=a.createMediaStreamSource(s),an=a.createAnalyser();an.fftSize=512;src.connect(an);
@@ -539,7 +587,7 @@ function startJolt(){let last=0;addEventListener('devicemotion',e=>{const a=e.ac
 function openMenu(){running=false;if(document.exitPointerLock)try{document.exitPointerLock()}catch(e){}$('#menu').style.display='grid'}
 let started=false;
 $('#go').onclick=async()=>{
- S.trig=[...document.querySelectorAll('#trigSel input:checked')].map(i=>i.value);S.bism=$('#oBism').checked;S.cam=$('#oCam').checked;S.snd=$('#oSnd').checked;S.sens=+$('#oSens').value;S.lat=+$('#oLat').value;store.set('set',S);
+ S.trig=[...document.querySelectorAll('#trigSel input:checked')].map(i=>i.value);S.bism=$('#oBism').checked;S.cam=$('#oCam').checked;S.real=$('#oReal').checked;S.aid=$('#oAid').checked;S.snd=$('#oSnd').checked;S.sens=+$('#oSens').value;S.lat=+$('#oLat').value;store.set('set',S);
  ac();const same=started&&M===MAPS[S.map]&&WP&&WP.id===S.w;if(!same)gen();else{WP=WEAPONS.find(w=>w.id===S.w)}
  started=true;$('#menu').style.display='none';running=true;scoped=S.rig==='scope'||S.rig==='rifle';
  $('#v').style.display='none';
@@ -560,7 +608,7 @@ function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;
  if(running){kick*=Math.pow(.02,dt);pollPad();if(killcam){killcam.t+=dt;if(killcam.t>1.8)killcam=null}else update(dt);if(Math.random()<.1)hud()}
  if(M)render();else{g.fillStyle='#231a12';g.fillRect(0,0,W,H)}
  requestAnimationFrame(loop)}
-window.__zinad={cam,setWind(s){wind.spd=s},get ani(){return ani},get score(){return score}};
+window.__zinad={get sensor(){return sensor},cam,setWind(s){wind.spd=s},get ani(){return ani},get score(){return score}};
 gen();requestAnimationFrame(loop);
 }
 </script>
