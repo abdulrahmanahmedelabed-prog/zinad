@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>زِناد — ساحة الصيد</title>
-<meta name="claude:search" content="لعبة محاكاة صيد بالبنادق والقوس لطرائد حلال: غزلان ووعول وأيائل وأرانب وبط وحجل في صحراء وجبال وغابة ومستنقع. تصويب بمنظار مع سقوط الرصاصة والرياح وحبس النفس ونداء الطرائد ومنظار ثنائي وسجل صيد. تعمل بالفأرة أو اللمس أو الجيروسكوب مع وضع تركيب الجوال على منظار أو بندقية محاكاة ووضع كاميرا للواقع المعزز. Hunting simulator, sniper scope game.">
+<meta name="claude:search" content="لعبة محاكاة صيد ببنادق الصيد لطرائد حلال: غزلان ووعول وأيائل وأرانب وبط وحجل في صحراء وجبال وغابة ومستنقع. تصويب بمنظار مع سقوط الرصاصة والرياح وحبس النفس ونداء الطرائد ومنظار ثنائي وسجل صيد. تعمل بالفأرة أو اللمس أو الجيروسكوب مع وضع تركيب الجوال على منظار أو بندقية محاكاة ووضع كاميرا للواقع المعزز. Hunting simulator, sniper scope game.">
 <meta name="theme-color" content="#231a12">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
@@ -104,10 +104,7 @@ a{color:var(--or)}
 <div id="jr"><div class="card" style="margin:auto">
   <h1>سجل <span>الصيد</span></h1>
   <div id="jrT"></div>
-  <h2>ملف الرامي المشترك (زناد ↔ قوسر)</h2>
-  <p class="note">رمز واحد يحمل اسمك وحساسيتك ومسافات التصفير وإحصاءاتك؛ انسخه والصقه في تطبيق آخر يدعم الصيغة نفسها.</p>
-  <textarea id="prof"></textarea>
-  <div class="row" style="margin-top:8px"><button id="pCopy">نسخ</button><button id="pLoad">استيراد</button><button id="jrX" class="on">إغلاق</button></div>
+  <div class="row" style="margin-top:12px"><button id="jrX" class="on">إغلاق</button></div>
 </div></div>
 
 <script>
@@ -122,10 +119,9 @@ const WEAPONS=[
  {id:'lever',n:'رافعة ‎.30-30',d:'غابات ومسافات قصيرة',cls:'rifle',v0:720,k:.0012,zero:100,mag:6,rel:1.2,zoom:[1,4],rec:.9,maxR:200},
  {id:'pcp',n:'هوائية PCP ‎.22',d:'أرانب وطيور صغيرة حتى 55م',cls:'air',v0:280,k:.002,zero:35,mag:10,rel:1.4,zoom:[4,16],rec:.15,maxR:55},
  {id:'semi',n:'شوزن نصف آلي 12',d:'طيور طائرة — 4 طلقات',cls:'shot',v0:400,k:.006,zero:30,mag:4,rel:2.4,zoom:[1,1.6],rec:1.2,pel:14,spr:.024,maxR:45},
- {id:'ou',n:'شوزن فوق-تحت 12',d:'خنق أضيق — طلقتان',cls:'shot',v0:410,k:.006,zero:35,mag:2,rel:1.7,zoom:[1,1.6],rec:1.1,pel:12,spr:.016,maxR:50},
- {id:'bow',n:'قوس مركّب — وضع قوسر',d:'سهم 95م/ث، سقوط كبير',cls:'bow',v0:95,k:.0015,zero:30,mag:1,rel:1.2,zoom:[1,2],rec:.2,maxR:55}
+ {id:'ou',n:'شوزن فوق-تحت 12',d:'خنق أضيق — طلقتان',cls:'shot',v0:410,k:.006,zero:35,mag:2,rel:1.7,zoom:[1,1.6],rec:1.1,pel:12,spr:.016,maxR:50}
 ];
-const W_OK={rifle:['big','med','small'],air:['small','bird'],shot:['small','bird'],bow:['big','med','small']};
+const W_OK={rifle:['big','med','small'],air:['small','bird'],shot:['small','bird']};
 // cls: big/med/small (ground) or bird. shape: q(quadruped) h(hare) b(bird)
 const SP={
  gazelle:{n:'غزال',c:'med',s:'q',len:1.1,hgt:.78,col:'#c89a5e',bel:'#f4e6cc',spd:1.2,flee:16,kg:14,pts:130,horn:'gaz',stripe:1},
@@ -232,10 +228,9 @@ function hitTest(a,yaw,pitch,w){
 let AC=null,noiseBuf=null;
 function ac(){if(!S.snd)return null;if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();noiseBuf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}catch(e){return null}}if(AC.state==='suspended')AC.resume();return AC}
 function boom(cls){const a=ac();if(!a)return;const t=a.currentTime,src=a.createBufferSource(),f=a.createBiquadFilter(),gn=a.createGain();src.buffer=noiseBuf;
- const P={rifle:[2600,1.1,1.4],shot:[1500,1,1.1],air:[4200,.18,.35],bow:[900,.12,.25]}[cls];f.type='lowpass';f.frequency.setValueAtTime(P[0],t);f.frequency.exponentialRampToValueAtTime(120,t+P[2]);
+ const P={rifle:[2600,1.1,1.4],shot:[1500,1,1.1],air:[4200,.18,.35]}[cls];f.type='lowpass';f.frequency.setValueAtTime(P[0],t);f.frequency.exponentialRampToValueAtTime(120,t+P[2]);
  gn.gain.setValueAtTime(P[1],t);gn.gain.exponentialRampToValueAtTime(.001,t+P[2]);src.connect(f).connect(gn).connect(a.destination);
  if(cls==='rifle'||cls==='shot'){const dl=a.createDelay(),fb=a.createGain();dl.delayTime.value=.42;fb.gain.value=.28;gn.connect(dl);dl.connect(fb).connect(dl);fb.connect(a.destination)}
- if(cls==='bow'){const o=a.createOscillator(),og=a.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(70,t+.3);og.gain.setValueAtTime(.4,t);og.gain.exponentialRampToValueAtTime(.001,t+.35);o.connect(og).connect(a.destination);o.start(t);o.stop(t+.4)}
  src.start(t);src.stop(t+2)}
 function tone(f1,f2,dur,type='sine',vol=.3,delay=0){const a=ac();if(!a)return;const t=a.currentTime+delay,o=a.createOscillator(),gn=a.createGain();o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);gn.gain.setValueAtTime(vol,t);gn.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(gn).connect(a.destination);o.start(t);o.stop(t+dur+.05)}
 
@@ -263,11 +258,11 @@ function fire(){
   else if(i===0){for(let r=5;r<900;r+=5){const P=impactAt(WP,py,pp,r);if(P.y<=0){fx.push({t:'dust',x:P.x,y:0,z:P.z,life:1.2});firstMissR=r;break}}}}
  kick+=WP.rec*(scoped?.05:.03);
  // noise: everything within range reacts
- const loud=WP.cls==='air'||WP.cls==='bow'?70:600;
+ const loud=WP.cls==='air'?70:600;
  for(const a of ani){if(a.st==='dead'||res.has(a))continue;const d=Math.hypot(a.x-cam.x,a.z-cam.z);if(d<loud)startle(a,d<loud*.6)}
  if(!res.size){if(WP.cls!=='shot')toast('خطأ',firstMissR?`ارتطام بالأرض على ${firstMissR}م`:'مرّت فوق الهدف');else toast('خطأ');}
  for(const[a,e] of res)resolve(a,e);
- if(ammo===0&&WP.mag===1)setTimeout(reload,350);hud()}
+ hud()}
 function startle(a,flee){if(a.o.s==='b'){if(a.st!=='fly'){a.st='fly';a.vy=6;a.v=a.o.spd*.8;a.h=Math.atan2(a.x-cam.x,a.z-cam.z)+rnd(-.5,.5)}else{a.vy=4;a.v=a.o.spd*1.3}return}
  a.st=flee?'flee':'alert';a.stT=flee?rnd(6,11):rnd(1.5,3)}
 function resolve(a,e){
@@ -431,8 +426,7 @@ function drawFx(f,q){if(f.t==='dust'){g.fillStyle=`rgba(200,170,120,${f.life/1.2
  else{g.fillStyle=`rgba(150,20,20,${f.life})`;g.beginPath();g.arc(q.x,q.y,Math.max(2,q.s*.06),0,6.3);g.fill()}}
 function drawCross(){const x=W/2,y=H/2;g.strokeStyle='#fff';g.lineWidth=1.5;g.shadowColor='#000';g.shadowBlur=3;g.beginPath();
  if(WP.cls==='shot'){g.arc(x,y,F*(WP.spr||.02),0,6.3)}else{g.moveTo(x-14,y);g.lineTo(x-5,y);g.moveTo(x+5,y);g.lineTo(x+14,y);g.moveTo(x,y-14);g.lineTo(x,y-5);g.moveTo(x,y+5);g.lineTo(x,y+14)}g.stroke();
- g.fillStyle=WP.cls==='shot'?'#fff':'#ff5a1f';g.beginPath();g.arc(x,y,2,0,6.3);g.fill();g.shadowBlur=0;
- if(WP.cls==='bow'){g.fillStyle='#fff';g.font='11px monospace';g.textAlign='right';for(const[r,c] of[[20,'#fff'],[40,'#ffd35a'],[60,'#ff5a1f']]){const yy=y+F*(drop(WP,r)-r*drop(WP,WP.zero)/WP.zero)/r;g.fillStyle=c;g.fillRect(x+18,yy-1,14,2);g.fillText(r+'م',x+60,yy+4)}}}
+ g.fillStyle=WP.cls==='shot'?'#fff':'#ff5a1f';g.beginPath();g.arc(x,y,2,0,6.3);g.fill();g.shadowBlur=0;}
 function rangeUnder(){let best=null;for(const a of ani){if(a.st==='dead')continue;const q=proj(a.x,a.y+(a.o.hgt||a.o.len)*.5,a.z);if(!q)continue;const rad=q.s*(a.o.len*.6);if(Math.abs(q.x-W/2)<rad&&Math.abs(q.y-H/2)<rad*1.2&&(!best||q.d<best.d))best={d:Math.hypot(a.x-cam.x,a.z-cam.z,a.y-cam.y),a}}return best}
 function drawScope(){const R=Math.min(W,H)*(S.rig==='scope'?.49:.44),x=W/2,y=H/2;
  g.fillStyle='#000';g.beginPath();g.rect(0,0,W,H);g.moveTo(x+R,y);g.arc(x,y,R,0,Math.PI*2,true);g.fill();
@@ -544,12 +538,8 @@ $('#go').onclick=async()=>{
  if(S.rig!=='hand'){try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){}}
  toast(`${MAPS[S.map].n} · ${WP.n}`,`رياح ${wind.spd.toFixed(1)} م/ث — اقترب عكس الريح حتى لا تشمّك الطرائد`);hud()};
 $('#bJr').onclick=()=>{renderJr();$('#jr').style.display='block'};$('#jrX').onclick=()=>$('#jr').style.display='none';
-function profile(){const kg=journal.reduce((s,j)=>s+(j.kg||0),0);return{format:'archer-profile/1',app:'zinad',name:S.name,sensitivity:S.sens,zero:Object.fromEntries(WEAPONS.map(w=>[w.id,w.zero])),stats:{kills:journal.length,meat_kg:+kg.toFixed(1),best_range_m:Math.max(0,...journal.map(j=>j.r))}}}
 function renderJr(){const e=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
- $('#jrT').innerHTML=journal.length?`<div style="overflow:auto;max-height:45vh"><table><tr><th>التاريخ</th><th>الطريدة</th><th>الإصابة</th><th>المسافة</th><th>السلاح</th><th>النقاط</th></tr>${journal.map(j=>`<tr><td>${e(j.d)}</td><td>${e(j.sp)}</td><td>${e(j.z)}</td><td>${e(j.r)}م</td><td>${e(j.w)}</td><td>${e(j.p)}</td></tr>`).join('')}</table></div>`:'<p class="note">لا توجد طرائد بعد. ابدأ جولة صيد.</p>';
- $('#prof').value=JSON.stringify(profile())}
-$('#pCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#prof').value);$('#pCopy').textContent='نُسخ ✓'}catch(e){$('#prof').select()}};
-$('#pLoad').onclick=()=>{try{const p=JSON.parse($('#prof').value);if(p.format!=='archer-profile/1')throw 0;if(p.name)S.name=String(p.name).slice(0,40);if(p.sensitivity)S.sens=clamp(+p.sensitivity,.3,2.5);$('#oSens').value=S.sens;store.set('set',S);$('#pLoad').textContent='تم ✓'}catch(e){$('#pLoad').textContent='صيغة غير صحيحة'}};
+ $('#jrT').innerHTML=journal.length?`<div style="overflow:auto;max-height:45vh"><table><tr><th>التاريخ</th><th>الطريدة</th><th>الإصابة</th><th>المسافة</th><th>السلاح</th><th>النقاط</th></tr>${journal.map(j=>`<tr><td>${e(j.d)}</td><td>${e(j.sp)}</td><td>${e(j.z)}</td><td>${e(j.r)}م</td><td>${e(j.w)}</td><td>${e(j.p)}</td></tr>`).join('')}</table></div>`:'<p class="note">لا توجد طرائد بعد. ابدأ جولة صيد.</p>';}
 const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 $('#envNote').textContent=inFrame?'أنت تعاين داخل إطار محمي: الجيروسكوب والكاميرا والميكروفون تعمل عند فتح البرنامج من رابطه المستقل على الجوال. الفأرة واللمس ويد التحكم تعمل هنا.':'';
 if(!inFrame&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

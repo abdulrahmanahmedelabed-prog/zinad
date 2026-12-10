@@ -17,7 +17,3 @@ cd zinad && python3 -m http.server 8080
 ## المتاجر
 - أندرويد وآيفون: Capacitor (`npx cap init` ثم نسخ الملفات إلى `www`).
 
-## ملف الرامي المشترك مع قوسر
-```json
-{"format":"archer-profile/1","app":"zinad","name":"","sensitivity":1,"zero":{"bolt":100},"stats":{"kills":0,"meat_kg":0,"best_range_m":0}}
-```
