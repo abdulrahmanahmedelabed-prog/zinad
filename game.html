@@ -40,6 +40,8 @@ button.on{background:var(--or);color:#1a120b;border-color:var(--or)}
 #stick{width:110px;height:110px;border-radius:50%;background:#0006;border:1px solid #fff3;position:relative}
 #stick i{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:#fff4}
 #menu{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:radial-gradient(circle at 50% 30%,#3a2a1ccc,#120c07f2);overflow:auto;padding:16px}
+#coach{position:fixed;top:92px;left:50%;transform:translateX(-50%);z-index:6;display:none;align-items:center;gap:10px;max-width:min(600px,72vw);background:#1d150ee6;border:1px solid #ff5a1f66;border-radius:14px;padding:7px 14px 7px 10px;font-size:14px;line-height:1.5;pointer-events:none;box-shadow:0 8px 24px #0007}
+#coach svg{flex:none;width:38px;height:38px}#coach b{display:block;color:#ff8a5c;font-size:12px}
 #goRow{position:sticky;bottom:-16px;z-index:2;background:#2b2016;padding:12px 0 14px;margin-bottom:-8px;box-shadow:0 -14px 18px -10px #0009}
 #mX{position:sticky;top:0;float:left;z-index:3;width:44px;height:44px;border-radius:50%;font-size:20px;padding:0;margin:-6px -6px 0 0}
 .card{width:min(860px,100%);background:#2b2016;border:1px solid #ffffff1c;border-radius:20px;padding:clamp(16px,3vw,28px);box-shadow:0 30px 80px #000a}
@@ -74,6 +76,7 @@ input[type=text],select{min-height:44px;font:16px "IBM Plex Sans Arabic",sans-se
 <div class="hud" id="comp"><div id="compi"></div></div>
 <div class="hud" id="toast"></div>
 <div id="party"></div>
+<div id="coach" aria-live="polite"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#3a2c1f"/><circle cx="20" cy="17" r="7" fill="#d9a77a"/><path d="M11 15q9-9 18 0v-2q-9-8-18 0z" fill="#ff5a1f"/><path d="M9 14h22v2H9z" fill="#ff5a1f"/><path d="M7 36q13-14 26 0z" fill="#ff5a1f"/></svg><div><b>المدرّب سالم</b><span id="coachTx"></span></div></div>
 
 <div class="ctl" id="cl">
   <button id="bScope" class="tch">منظار</button>
@@ -93,6 +96,7 @@ input[type=text],select{min-height:44px;font:16px "IBM Plex Sans Arabic",sans-se
   <h2>البيئة</h2><div class="row" id="mapSel"></div>
   <h2>المستوى</h2><div class="row" id="diffSel"></div>
   <h2>خطة التدريب <small class="note" id="lsSum"></small></h2><div class="row" id="lsList"></div>
+  <div class="row" style="margin-top:6px"><label class="sw"><input type="checkbox" id="oCoach" checked> المدرّب في الميدان</label><label class="sw"><input type="checkbox" id="oVoice"> صوت المدرّب</label></div>
   <h2>الوقت والطقس</h2><div class="row" id="todSel"></div>
   <h2>السلاح</h2><div class="row" id="wSel"></div>
   <h2>وضع التشغيل والتركيب</h2><div class="row" id="rigSel"></div>
@@ -200,7 +204,7 @@ opts($('#mapSel'),MAPS,'map',o=>o.d);opts($('#diffSel'),DIFF,'diff',o=>o.d);opts
 opts($('#wSel'),Object.fromEntries(WEAPONS.map(w=>[w.id,w])),'w',o=>o.d);
 opts($('#rigSel'),RIGS,'rig',o=>o.d);
 $('#trigSel').innerHTML=Object.entries(TRIG).map(([k,n])=>`<label class="sw"><input type="checkbox" value="${k}" ${S.trig.includes(k)?'checked':''}> ${n}</label>`).join('');
-$('#oBism').checked=S.bism;$('#oReal').checked=S.real!==false;$('#oAid').checked=!!S.aid;$('#oCam').checked=S.cam;$('#oSnd').checked=S.snd;$('#oSens').value=S.sens;$('#oLat').value=S.lat;const latTxt=()=>{const v=+$('#oLat').value;$('#latV').textContent=`${Math.abs(v)}° ${v>=0?'شمالًا':'جنوبًا'}`};$('#oLat').oninput=latTxt;latTxt();
+$('#oBism').checked=S.bism;$('#oCoach').checked=S.coach!==false;$('#oVoice').checked=!!S.voice;$('#oReal').checked=S.real!==false;$('#oAid').checked=!!S.aid;$('#oCam').checked=S.cam;$('#oSnd').checked=S.snd;$('#oSens').value=S.sens;$('#oLat').value=S.lat;const latTxt=()=>{const v=+$('#oLat').value;$('#latV').textContent=`${Math.abs(v)}° ${v>=0?'شمالًا':'جنوبًا'}`};$('#oLat').oninput=latTxt;latTxt();
 
 /* ---------- STATE ---------- */
 const cv=$('#c'),g=cv.getContext('2d');let W=0,H=0,DPR=1;
@@ -317,7 +321,7 @@ let lastFire=0;
 function fire(){
  if(!running||killcam||lessonDone)return;const now=performance.now();if(now-lastFire<(WP.cyc||.2)*1000)return;lastFire=now;
  if(reloading>0)return;if(ammo<=0){tone(900,800,.05,'square',.15);toast('الذخيرة فارغة','اضغط تلقيم أو R');return}
- ammo--;shots++;boom(WP.cls);if(navigator.vibrate)try{navigator.vibrate(WP.rec>.8?60:20)}catch(e){}
+ ammo--;shots++;shotCtx=coachOn()?coachCtx():null;boom(WP.cls);if(navigator.vibrate)try{navigator.vibrate(WP.rec>.8?60:20)}catch(e){}
  if(S.bism&&shots===1)toast('بسم الله، والله أكبر');
  const yaw=VY,pitch=VP,n=WP.pel||1,res=new Map();let firstMissR=null;
  for(let i=0;i<n;i++){const sp=WP.spr||0,ang=Math.random()*6.28,rr=sp*Math.sqrt(Math.random()),py=yaw+Math.cos(ang)*rr,pp=pitch+Math.sin(ang)*rr;
@@ -373,7 +377,7 @@ function update(dt){
  const noiseR=(mv?(crouch?18:55):0)*DF().sense,wv={x:Math.sin(wind.dir),z:Math.cos(wind.dir)};
  for(const a of ani)updAnimal(a,dt,noiseR,wv);
  socialUpdate(dt);
- if(M.range)rangeUpdate(dt);
+ if(M.range)rangeUpdate(dt);coachUpdate(dt);
  for(let i=ani.length-1;i>=0;i--){const a=ani[i];if(a.flock&&Math.hypot(a.x-cam.x,a.z-cam.z)>700&&a.st!=='dead'){ani.splice(i,1)}}
  for(const sp of M.birds)if(!ani.some(a=>a.sp===sp&&a.flock&&a.st!=='dead')&&Math.random()<dt*.15)spawnFlock(sp);
  for(let i=fx.length-1;i>=0;i--)if((fx[i].life-=dt)<=0)fx.splice(i,1);
@@ -846,19 +850,19 @@ function launchClay(){const c=mkAnimal('clay',rnd(-5,5),10);c.y=.8;c.h=rnd(-.55,
 function offTxt(o,r){const c=v=>Math.abs(v*100).toFixed(Math.abs(v)<.1?1:0);let t=`${o.y>=0?'أعلى':'أسفل'} ${c(o.y)}سم · ${o.x>=0?'يمين':'يسار'} ${c(o.x)}سم`;
  if(AID()&&r>=50)t+=` — صحّح ${(Math.abs(o.y)/r*1000).toFixed(1)} ميل ${o.y>0?'للأسفل':'للأعلى'} و${(Math.abs(o.x)/r*1000).toFixed(1)} ميل ${o.x>0?'لليسار':'لليمين'}`;return t}
 function rangeHit(a,e){hits++;const r=Math.round(e.r);
- if(a.o.s==='c'){a.gone=true;a.st='dead';LS.center++;fx.push({t:'hit',x:e.P.x,y:e.P.y,z:e.P.z,life:.6});score+=Math.round((25+r)*DF().pts);tone(1500,400,.14,'square',.1);toast(`كسرت الطبق على ${r}م`,'تابع الطبق بالسبطانة وأطلق أمامه دون أن تتوقف');return}
+ if(a.o.s==='c'){a.gone=true;a.st='dead';LS.center++;fx.push({t:'hit',x:e.P.x,y:e.P.y,z:e.P.z,life:.6});score+=Math.round((25+r)*DF().pts);tone(1500,400,.14,'square',.1);toast(`كسرت الطبق على ${r}م`,'تابع الطبق بالسبطانة وأطلق أمامه دون أن تتوقف');if(coachOn()){say('أحسنت! حافظ على الحركة نفسها مع الطبق التالي',1);holdUntil=performance.now()+3500}return}
  if(a.dummy){const zn={vital:'القلب والرئة',head:'الرأس',body:'البطن',leg:'الساق'}[e.zone]||'الجسم',clean=e.zone==='vital'||e.zone==='head';if(clean)LS.clean++;if(e.zone==='vital')LS.center++;
   fx.push({t:'hit',x:e.P.x,y:e.P.y,z:e.P.z,life:.6});score+=Math.round((clean?60:10)*(1+r/100)*DF().pts);tone(240,180,.12,'sine',.3,Math.min(2,e.r/(WP.v0*.8)));
-  toast(clean?`إصابة قاتلة نظيفة — ${zn} · ${r}م`:`إصابة في ${zn} — غير قاتلة`,clean?'هكذا تُصاد الطريدة دون تعذيب':'المقتل خلف الكتف الأمامي في الثلث السفلي من الصدر');return}
+  toast(clean?`إصابة قاتلة نظيفة — ${zn} · ${r}م`:`إصابة في ${zn} — غير قاتلة`,clean?'هكذا تُصاد الطريدة دون تعذيب':'المقتل خلف الكتف الأمامي في الثلث السفلي من الصدر');coachShot(null,true,a,e.r,e.zone);return}
  const o=e.off||{x:0,y:0};a.marks.push(o);if(a.marks.length>12)a.marks.shift();a.sw=1;if(e.zone==='vital')LS.center++;
  tone(1900,1750,.5,'sine',.25,Math.min(3,e.r/(WP.v0*.8)+e.r/343));
  score+=Math.round((e.zone==='vital'?20:10)*(1+a.d/100)*DF().pts);
  let sub=offTxt(o,a.d);const g5=a.marks.slice(-5);if(g5.length>=3){let m=0;for(const p of g5)for(const q of g5)m=Math.max(m,Math.hypot(p.x-q.x,p.y-q.y));sub+=` · مجموعة ${g5.length} طلقات: ${Math.round(m*100)}سم (${(m/a.d*3437.75).toFixed(1)} MOA)`}
- toast(`إصابة${e.zone==='vital'?' في المركز':''} — ${a.d}م`,sub)}
+ toast(`إصابة${e.zone==='vital'?' في المركز':''} — ${a.d}م`,sub);coachShot(o,true,a,e.r)}
 function rangeMiss(yaw,pitch){const d=aimDir(yaw,pitch);let best=null;
  for(const a of ani){if(a.o.s!=='t'&&!a.dummy)continue;const cy0=th(a.x,a.z)+(a.dummy?a.o.hgt*.8:a.y),dx=a.x-cam.x,dy=cy0-cam.y,dz=a.z-cam.z,L=Math.hypot(dx,dy,dz),c=(dx*d.x+dy*d.y+dz*d.z)/L;if(c>Math.cos(3*D2R)&&(!best||c>best.c))best={a,c,L,cy0}}
- if(!best)return false;const a=best.a,P=impactAt(WP,yaw,pitch,best.L),Rx=Math.cos(yaw),Rz=-Math.sin(yaw),o={x:(P.x-a.x)*Rx+(P.z-a.z)*Rz,y:P.y-best.cy0};
- toast(`خطأ — ${a.dummy?a.o.n:'صفيحة'} ${Math.round(best.L)}م`,offTxt(o,best.L));return true}
+ if(!best){if(WP.cls==='shot'&&coachOn()){say('فاتتك. تقدّم أكثر أمام الطبق، ولا توقف حركة السبطانة لحظة الإطلاق',1);holdUntil=performance.now()+4000}return false}const a=best.a,P=impactAt(WP,yaw,pitch,best.L),Rx=Math.cos(yaw),Rz=-Math.sin(yaw),o={x:(P.x-a.x)*Rx+(P.z-a.z)*Rz,y:P.y-best.cy0};
+ toast(`خطأ — ${a.dummy?a.o.n:'صفيحة'} ${Math.round(best.L)}م`,offTxt(o,best.L));coachShot(o,false,a,best.L);return true}
 function drawTarget(a,q){const s=q.s,gq=proj(a.x,th(a.x,a.z),a.z);if(!gq)return;const R=Math.max(1.5,a.R*s),sw=Math.sin(performance.now()/90)*a.sw*.35,fs=clamp(s*.35,9,16);
  g.strokeStyle='#3b3226';g.lineWidth=Math.max(1,s*.05);g.beginPath();g.moveTo(q.x-R*.7,gq.y);g.lineTo(q.x,q.y-R*1.25);g.lineTo(q.x+R*.7,gq.y);g.stroke();
  g.save();g.translate(q.x,q.y-R*1.25);g.rotate(sw);g.translate(0,R*1.25);
@@ -883,12 +887,49 @@ $('#lsList').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)re
 renderLessons();
 $('#bGyro').onclick=async e=>{e.stopPropagation();S.rig='gyro';document.body.dataset.rig='gyro';await startGyro();if(gyroOn){$('#bGyro').style.display='none';$('#stick').style.display=''}else{S.rig='hand';document.body.dataset.rig='hand'}};
 
+/* ---------- RANGE COACH: guidance before the shot, diagnosis after it ---------- */
+let coachT=0,coachMsg='',holdUntil=0,shotCtx=null,lastSpeak=0;
+function coachOn(){return !!(M&&M.range&&S.coach!==false&&running)}
+function say(t,force){if(t===coachMsg&&!force)return;coachMsg=t;$('#coachTx').textContent=t;$('#coach').style.display='flex';
+ const n=performance.now();if(S.voice&&'speechSynthesis' in window&&(force||n-lastSpeak>2500)){lastSpeak=n;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/[«»]/g,''));u.lang='ar-SA';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}}}
+function coachTarget(){const d=aimDir(VY,VP);let best=null;for(const a of ani){if((a.o.s!=='t'&&!a.dummy)||a.st==='dead')continue;const cy0=th(a.x,a.z)+(a.dummy?a.o.hgt*.8:a.y),dx=a.x-cam.x,dy=cy0-cam.y,dz=a.z-cam.z,L=Math.hypot(dx,dy,dz),c=(dx*d.x+dy*d.y+dz*d.z)/L;if(c>Math.cos(4*D2R)&&(!best||c>best.c))best={a,c,L}}return best}
+function coachNums(L){return{dm:drop(WP,L)-L*compAng(WP),wd:windCross(VY)*(tof(WP,L)-L/(WP.v0+air.dv))+extraDrift(WP,VY,L).h}}
+function coachCtx(){const c={hold:holding,sw:Math.hypot(sway.x,sway.y),cant},t=coachTarget();if(t)Object.assign(c,coachNums(t.L),{lead:!!(t.a.dummy&&t.a.v>0)});return c}
+function coachAdvice(){
+ if(WP.cls==='shot')return scoped?'لا تحتاج المنظار للأطباق. أغلقه، وتابع الطبق بالسبطانة وأطلق أمامه':'انتظر انطلاق الطبق، تابعه بالسبطانة، وأطلق أمامه وأنت تتحرك';
+ if(reloading>0)return 'تلقيم… عُد إلى وضعيتك نفسها بعده';
+ if(ammo<=0)return 'الذخيرة فرغت. اضغط «تلقيم»';
+ if(!scoped)return 'اضغط «منظار» وقرّب بـ + حتى ترى الهدف بوضوح';
+ const t=coachTarget();if(!t)return 'حرّك الشبكة إلى أحد الأهداف — الصفائح على خط واحد أمامك، وعليها لوحات المسافة';
+ const a=t.a,L=t.L,{dm,wd}=coachNums(L),R=a.R||.18,name=a.dummy?a.o.n:'الصفيحة',w=v=>(Math.abs(v)/(2*R)).toFixed(1);
+ if(Math.abs(cant)>1.5*D2R)return `البندقية مائلة ${Math.abs(cant/D2R).toFixed(1)}°. عدّلها حتى تتوسط الفقاعة الخضراء`;
+ if(Math.abs(dm)>R*.8)return `${name} على ${Math.round(L)}م والرصاصة ${dm>0?'تسقط':'ترتفع'} ${Math.round(Math.abs(dm)*100)}سم. اضغط «تصفير» ليضبط البرج على المسافة${a.dummy?'':`، أو صوّب ${dm>0?'فوق':'تحت'} المركز بقدر ${w(dm)} من عرض الصفيحة`}`;
+ if(Math.abs(wd)>R*.6)return `الريح والانجراف يأخذان الرصاصة ${Math.round(Math.abs(wd)*100)}سم إلى ${wd>0?'اليمين':'اليسار'}. صوّب إلى ${wd>0?'يسار':'يمين'} المركز بالمقدار نفسه${a.dummy?'':` — نحو ${w(wd)} من عرض الصفيحة`}`;
+ if(a.dummy&&a.v>0){const lead=a.v*tof(WP,L);return `${name} يتحرك ${a.v.toFixed(0)} م/ث. تقدّم أمام صدره ${lead.toFixed(1)}م في اتجاه سيره، ولا توقف حركتك عند الإطلاق`}
+ if(a.dummy&&!holding)return 'صوّب خلف الكتف الأمامي في الثلث السفلي من الصدر، ثم احبس نفسك';
+ if(!holding&&S.rig!=='rifle'&&S.rig!=='scope')return 'التصويب جاهز. اضغط مطولًا «حبس النفس» حتى يثبت المنظار';
+ if(breath>3)return 'أطلق الآن قبل أن ينقطع نفسك';
+ return 'ممتاز… اضغط الزناد برفق دون أن تشدّ البندقية'}
+function coachUpdate(dt){const el=$('#coach');if(!coachOn()||killcam){if(el.style.display!=='none')el.style.display='none';return}
+ if(performance.now()<holdUntil||(coachT-=dt)>0)return;coachT=.7;say(coachAdvice())}
+function coachShot(o,hit,a,L,zone){if(!coachOn())return;const c=shotCtx||{},R=a.R||.18,why=[];holdUntil=performance.now()+4500;
+ if(a.dummy&&hit){say(zone==='vital'||zone==='head'?'طلقة قاتلة نظيفة. هكذا تمامًا':'أصبته لكن ليس في المقتل. صوّب خلف الكتف الأمامي في الثلث السفلي من الصدر',1);return}
+ if(hit&&o&&Math.hypot(o.x,o.y)<R*.35){say(c.hold?'في المركز! حبس النفس والضغط الهادئ صنعا الفرق. كرّرها كما هي':'في المركز. احبس نفسك في المرة القادمة لتثبت أكثر',1);return}
+ if(o){
+  if(c.dm!=null&&Math.abs(c.dm)>R*.8&&Math.sign(o.y)===-Math.sign(c.dm)&&Math.abs(o.y)>R*.5)why.push(c.dm>0?`سقطت ${Math.round(Math.abs(o.y)*100)}سم لأنك لم تعوّض المسافة — اضغط «تصفير» قبل الطلقة`:'ارتفعت لأن البرج مضبوط على مسافة أبعد من الهدف — اضغط «تصفير» على هذا الهدف');
+  if(c.wd!=null&&Math.abs(c.wd)>R*.5&&Math.sign(o.x)===Math.sign(c.wd)&&Math.abs(o.x)>R*.5)why.push(`الريح أخذتها ${Math.round(Math.abs(o.x)*100)}سم إلى ${o.x>0?'اليمين':'اليسار'} — صوّب عكسها بالمقدار نفسه`);
+  if(Math.abs(c.cant||0)>1.5*D2R)why.push('البندقية كانت مائلة فانحرفت الطلقة — راقب الفقاعة');
+  if(!c.hold&&c.sw>.0006)why.push('يدك كانت تهتز لحظة الإطلاق — احبس نفسك أولًا');
+  if(c.lead&&!hit)why.push('الهدف يتحرك — تقدّم أمامه أكثر');
+  if(!why.length)why.push(`الطلقة ${o.y<0?'أسفل':'أعلى'} ${Math.round(Math.abs(o.y)*100)}سم و${o.x<0?'يسار':'يمين'} ${Math.round(Math.abs(o.x)*100)}سم — حرّك نقطة التصويب عكسها`)}
+ say((hit?'إصابة، لكن خارج المركز. ':'')+why.slice(0,2).join('. '),1)}
+
 /* ---------- MENU / LOOP ---------- */
 function openMenu(){if(running)endHunt();running=false;if(document.exitPointerLock)try{document.exitPointerLock()}catch(e){}$('#menu').style.display='grid';renderLic();renderCh();renderLessons()}
 let started=false;
 $('#go').onclick=async()=>{
  if(!lessonStarting)curLesson=null;lessonStarting=false;lessonDone=false;
- S.trig=[...document.querySelectorAll('#trigSel input:checked')].map(i=>i.value);S.bism=$('#oBism').checked;S.cam=$('#oCam').checked;S.real=$('#oReal').checked;S.aid=$('#oAid').checked;S.snd=$('#oSnd').checked;S.sens=+$('#oSens').value;S.lat=+$('#oLat').value;S.nick=($('#oNick').value||'').trim().slice(0,20)||'صياد';S.party=($('#oParty').value||'').trim().toLowerCase().replace(/[^a-z0-9_.-]/g,'').slice(0,20);S.month=+$('#oMonth').value;store.set('set',S);
+ S.trig=[...document.querySelectorAll('#trigSel input:checked')].map(i=>i.value);S.bism=$('#oBism').checked;S.cam=$('#oCam').checked;S.real=$('#oReal').checked;S.aid=$('#oAid').checked;S.coach=$('#oCoach').checked;S.voice=$('#oVoice').checked;S.snd=$('#oSnd').checked;S.sens=+$('#oSens').value;S.lat=+$('#oLat').value;S.nick=($('#oNick').value||'').trim().slice(0,20)||'صياد';S.party=($('#oParty').value||'').trim().toLowerCase().replace(/[^a-z0-9_.-]/g,'').slice(0,20);S.month=+$('#oMonth').value;store.set('set',S);
  ac();const same=started&&M===MAPS[S.map]&&WP&&WP.id===S.w&&!S.forceNew;S.forceNew=false;if(!same)gen();else{WP=WEAPONS.find(w=>w.id===S.w)}
  started=true;$('#menu').style.display='none';running=true;scoped=S.rig==='scope'||S.rig==='rifle';
  $('#v').style.display='none';
@@ -901,7 +942,8 @@ $('#go').onclick=async()=>{
  if(S.rig!=='hand'){try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){}}
  if(!same)joinParty();
  if(curLesson)toast(`درس: ${curLesson.t}`,curLesson.tip);else if(M.range)toast(`ميدان التدريب · ${WP.n}`,WP.cls==='shot'?'الأطباق تنطلق تلقائيًا — أو اضغط «اسحب!»':'الأعلام البرتقالية تبيّن الريح. صوّب على الصفائح والمجسّمات، واضغط «تصفير» لضبط البرج على المسافة');
- else toast(`${MAPS[S.map].n} · ${WP.n}`,`رياح ${wind.spd.toFixed(1)} م/ث — اقترب عكس الريح حتى لا تشمّك الطرائد`);hud()};
+ else toast(`${MAPS[S.map].n} · ${WP.n}`,`رياح ${wind.spd.toFixed(1)} م/ث — اقترب عكس الريح حتى لا تشمّك الطرائد`);
+ if(coachOn()){say(curLesson?curLesson.tip:'أهلًا بك في الميدان. أنا سالم مدرّبك: أوجّهك قبل كل طلقة، وأشرح لك بعدها أين ذهبت ولماذا',1);holdUntil=performance.now()+6500}hud()};
 $('#mX').onclick=()=>$('#go').click();
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#menu').style.display!=='none'&&$('#jr').style.display!=='block'&&started){e.stopImmediatePropagation();$('#go').click()}},true);
 $('#bJr').onclick=()=>{renderJr();renderLB();$('#jr').style.display='block'};$('#jrX').onclick=()=>$('#jr').style.display='none';
