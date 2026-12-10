@@ -114,12 +114,13 @@ const store={get(k,d){try{const v=localStorage.getItem('zinad.'+k);return v?JSON
 
 /* ---------- DATA ---------- */
 const WEAPONS=[
- {id:'bolt',n:'ترباس ‎.308',d:'متعددة الاستخدام حتى 400م',cls:'rifle',v0:820,k:.00085,zero:100,mag:5,rel:1.6,zoom:[3,12],rec:1,maxR:400},
- {id:'mag',n:'ماغنوم ‎.300',d:'للمسافات البعيدة حتى 650م',cls:'rifle',v0:900,k:.0006,zero:200,mag:3,rel:2,zoom:[5,25],rec:1.4,maxR:650},
- {id:'lever',n:'رافعة ‎.30-30',d:'غابات ومسافات قصيرة',cls:'rifle',v0:720,k:.0012,zero:100,mag:6,rel:1.2,zoom:[1,4],rec:.9,maxR:200},
- {id:'pcp',n:'هوائية PCP ‎.22',d:'أرانب وطيور صغيرة حتى 55م',cls:'air',v0:280,k:.002,zero:35,mag:10,rel:1.4,zoom:[4,16],rec:.15,maxR:55},
- {id:'semi',n:'شوزن نصف آلي 12',d:'طيور طائرة — 4 طلقات',cls:'shot',v0:400,k:.006,zero:30,mag:4,rel:2.4,zoom:[1,1.6],rec:1.2,pel:14,spr:.024,maxR:45},
- {id:'ou',n:'شوزن فوق-تحت 12',d:'خنق أضيق — طلقتان',cls:'shot',v0:410,k:.006,zero:35,mag:2,rel:1.7,zoom:[1,1.6],rec:1.1,pel:12,spr:.016,maxR:50}
+ {id:'bolt',n:'ترباس ‎.308',d:'متعددة الاستخدام حتى 400م',cls:'rifle',v0:820,k:.00085,zero:100,mag:5,rel:1.6,zoom:[3,12],rec:1,maxR:400,cyc:1.1},
+ {id:'mag',n:'ماغنوم ‎.300',d:'للمسافات البعيدة حتى 650م',cls:'rifle',v0:900,k:.0006,zero:200,mag:3,rel:2,zoom:[5,25],rec:1.4,maxR:650,cyc:1.3,bdc:1},
+ {id:'lever',n:'رافعة ‎.30-30',d:'غابات ومسافات قصيرة',cls:'rifle',v0:720,k:.0012,zero:100,mag:6,rel:1.2,zoom:[1,4],rec:.9,maxR:200,cyc:.7},
+ {id:'pcp',n:'هوائية PCP ‎.22',d:'أرانب وطيور صغيرة حتى 55م',cls:'air',v0:280,k:.002,zero:35,mag:10,rel:1.4,zoom:[4,16],rec:.15,maxR:55,cyc:.5},
+ {id:'semi',n:'شوزن نصف آلي 12',d:'طيور طائرة — 4 طلقات',cls:'shot',v0:400,k:.006,zero:30,mag:4,rel:2.4,zoom:[1,1.6],rec:1.2,pel:14,spr:.024,maxR:45,cyc:.2},
+ {id:'ou',n:'شوزن فوق-تحت 12',d:'خنق أضيق — طلقتان',cls:'shot',v0:410,k:.006,zero:35,mag:2,rel:1.7,zoom:[1,1.6],rec:1.1,pel:12,spr:.016,maxR:50,cyc:.15},
+ {id:'svd',n:'نصف آلي ‎7.62×54R (نمط SVD)',d:'صحراوية للطرائد السريعة والبعيدة — شبكة حتى 1000م',cls:'rifle',v0:830,k:.0008,zero:100,mag:10,rel:2,zoom:[4,12],rec:1.1,maxR:600,cyc:.25,bdc:1}
 ];
 const W_OK={rifle:['big','med','small'],air:['small','bird'],shot:['small','bird']};
 // cls: big/med/small (ground) or bird. shape: q(quadruped) h(hare) b(bird)
@@ -186,7 +187,7 @@ function gen(){
   const near=t==='grass'?140:650,r=t==='grass'?rnd(4,near):rnd(15,near),a=rnd(0,6.28);
   props.push({t,x:cam.x+Math.sin(a)*r,z:cam.z+Math.cos(a)*r,s:rnd(.7,1.4),k:Math.random()});}
  for(const[sp,[herds,size]] of Object.entries(M.sp))for(let h=0;h<herds;h++){
-  const a=rnd(0,6.28),r=rnd(90,480),hx=Math.sin(a)*r,hz=Math.cos(a)*r,n=Math.max(1,Math.round(rnd(1,size)));
+  const a=rnd(0,6.28),r=h%2?rnd(350,900):rnd(90,450),hx=Math.sin(a)*r,hz=Math.cos(a)*r,n=Math.max(1,Math.round(rnd(1,size)));
   for(let i=0;i<n;i++)ani.push(mkAnimal(sp,hx+rnd(-12,12),hz+rnd(-12,12),i>0&&Math.random()<.22));}
  for(const sp of (M.ground||[]))for(let i=0;i<6;i++){const a=rnd(0,6.28),r=rnd(25,120);ani.push(mkAnimal(sp,Math.sin(a)*r,Math.cos(a)*r));}
  for(const sp of M.birds)spawnFlock(sp);
@@ -247,7 +248,7 @@ function hud(){$('#wn').textContent=WP.n;$('#am').innerHTML=Array.from({length:W
 /* ---------- SHOOTING ---------- */
 let lastFire=0;
 function fire(){
- if(!running||killcam)return;const now=performance.now();if(now-lastFire<180)return;lastFire=now;
+ if(!running||killcam)return;const now=performance.now();if(now-lastFire<(WP.cyc||.2)*1000)return;lastFire=now;
  if(reloading>0)return;if(ammo<=0){tone(900,800,.05,'square',.15);toast('الذخيرة فارغة','اضغط تلقيم أو R');return}
  ammo--;shots++;boom(WP.cls);if(navigator.vibrate)try{navigator.vibrate(WP.rec>.8?60:20)}catch(e){}
  if(S.bism&&shots===1)toast('بسم الله، والله أكبر');
@@ -294,7 +295,7 @@ function update(dt){
  cam.y=crouch?1.05:1.6;
  // sway & breath
  if(holding&&breath<4&&breathCD<=0){breath+=dt}else if(holding&&breath>=4){holding=false;breathCD=3;toast('نفَس منقطع')}else{breath=Math.max(0,breath-dt*.6);if(breathCD>0)breathCD-=dt}
- sway.t+=dt;const amp=(scoped||bino?.0024:.0008)*(crouch?.6:1)*(holding?.12:1)*(breathCD>0?2.2:1)*(mv?2.5:1)*(S.rig==='rifle'||S.rig==='scope'?.15:1);
+ sway.t+=dt;const amp=(scoped||bino?.0024:.0008)*(crouch?.6:1)*(holding?.06:1)*(breathCD>0?2.2:1)*(mv?2.5:1)*(S.rig==='rifle'||S.rig==='scope'?.15:1);
  sway.x=amp*(Math.sin(sway.t*.9)+.5*Math.sin(sway.t*2.3));sway.y=amp*(Math.sin(sway.t*1.3+1)*.8+.4*Math.sin(sway.t*3.1));
  // wind drift
  wind.dir+=Math.sin(huntT*.05)*.002;wind.spd=clamp(wind.spd+rnd(-.3,.3)*dt,0,9);
@@ -319,7 +320,7 @@ function updAnimal(a,dt,noiseR,wv){
   if((a.st==='graze'||a.st==='walk'||a.st==='called')&&((noiseR&&dist<noiseR)||scent)){a.st=scent?'flee':'alert';a.stT=scent?rnd(7,11):rnd(1.5,3);if(scent&&dist<190)a.scent=1}
   switch(a.st){
    case'graze':a.v=0;if((a.stT-=dt)<0){a.st='walk';a.h+=rnd(-1.2,1.2);a.stT=rnd(2,5)}break;
-   case'walk':a.v=o.spd*.6;if((a.stT-=dt)<0){a.st='graze';a.stT=rnd(3,8)}if(dist>750)a.h=away+Math.PI;break;
+   case'walk':a.v=o.spd*.6;if((a.stT-=dt)<0){a.st='graze';a.stT=rnd(3,8)}if(dist>1000)a.h=away+Math.PI;break;
    case'called':a.v=o.spd;a.h=away+Math.PI;if(dist<rnd(60,110)||(a.stT-=dt)<0){a.st='alert';a.stT=rnd(2,4)}break;
    case'alert':a.v=0;a.h=away+Math.PI;if((a.stT-=dt)<0){if(dist<60){a.st='flee';a.stT=rnd(6,10)}else{a.st='graze';a.stT=rnd(2,5)}}break;
    case'flee':a.v=o.flee*(a.wound!==undefined?.6:1);a.h=away+Math.sin(a.ph*.3)*.4;if((a.stT-=dt)<0){a.st='walk';a.stT=3}break}
@@ -434,10 +435,11 @@ function drawScope(){const R=Math.min(W,H)*(S.rig==='scope'?.49:.44),x=W/2,y=H/2
  g.strokeStyle='#111';g.lineWidth=1.2;g.beginPath();g.moveTo(x-R,y);g.lineTo(x+R,y);g.moveTo(x,y-R);g.lineTo(x,y+R);g.stroke();
  g.lineWidth=5;g.beginPath();g.moveTo(x-R,y);g.lineTo(x-R*.35,y);g.moveTo(x+R*.35,y);g.lineTo(x+R,y);g.moveTo(x,y+R*.35);g.lineTo(x,y+R);g.stroke();
  // mil-dots (1 mil = .001 rad) scaled to F
- g.fillStyle='#111';for(let i=1;i<=5;i++){const d=R*.06*i;for(const[a,b] of[[d,0],[-d,0],[0,d],[0,-d]]){g.beginPath();g.arc(x+a,y+b,2,0,6.3);g.fill()}}
+ g.fillStyle='#111';for(let i=1;i<=5;i++){const d=R*.06*i;for(const[a,b] of(WP.bdc?[[d,0],[-d,0],[0,-d]]:[[d,0],[-d,0],[0,d],[0,-d]])){g.beginPath();g.arc(x+a,y+b,2,0,6.3);g.fill()}}
  g.fillStyle='#ff3b14';g.beginPath();g.arc(x,y,2.2,0,6.3);g.fill();
+ if(WP.bdc){const c=drop(WP,WP.zero)/WP.zero;g.font='600 11px monospace';g.textAlign='left';for(let r=200;r<=1000;r+=100){const yy=y+F*(drop(WP,r)/r-c);if(yy>y+R*.9)break;const w=r%200?7:13;g.fillStyle='#111';g.fillRect(x-w,yy-1,w*2,2);if(r%200===0){g.fillStyle='#ff3b14';g.fillText(r/100,x+w+4,yy+4)}}}
  const t=rangeUnder();g.font='600 14px "IBM Plex Sans Arabic"';g.textAlign='center';g.fillStyle='#ffb08a';
- const parts=[`×${zoom.toFixed(1)}`];if(t){parts.push(`${Math.round(t.d)}م`);const dm=(drop(WP,t.d)-t.d*drop(WP,WP.zero)/WP.zero);parts.push(`${dm>0?'سقوط':'ارتفاع'} ${Math.abs(dm*100|0)}سم`)}
+ const parts=[`×${zoom.toFixed(1)}`];if(t){parts.push(`${Math.round(t.d)}م`);const dm=(drop(WP,t.d)-t.d*drop(WP,WP.zero)/WP.zero);parts.push(`${dm>0?'سقوط':'ارتفاع'} ${Math.abs(dm*100|0)}سم`);if(t.a.v>2)parts.push(`تقدّم ${(t.a.v*tof(WP,t.d)).toFixed(1)}م`)}
  g.fillText(parts.join('  ·  '),x,y+R*.78);
  if(holding){g.fillStyle='#ffffff99';g.fillRect(x-40,y-R*.8,80*(1-breath/4),4)}}
 function drawBino(){const R=Math.min(W,H)*.4,x=W/2,y=H/2;g.fillStyle='#000';g.beginPath();g.rect(0,0,W,H);g.moveTo(x-R*.62+R,y);g.arc(x-R*.62,y,R,0,Math.PI*2,true);g.moveTo(x+R*.62+R,y);g.arc(x+R*.62,y,R,0,Math.PI*2,true);g.fill('evenodd');
@@ -548,7 +550,7 @@ function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;
  if(running){kick*=Math.pow(.02,dt);pollPad();if(killcam){killcam.t+=dt;if(killcam.t>1.8)killcam=null}else update(dt);if(Math.random()<.1)hud()}
  if(M)render();else{g.fillStyle='#231a12';g.fillRect(0,0,W,H)}
  requestAnimationFrame(loop)}
-window.__zinad={cam,get ani(){return ani},get score(){return score}};
+window.__zinad={cam,setWind(s){wind.spd=s},get ani(){return ani},get score(){return score}};
 gen();requestAnimationFrame(loop);
 }
 </script>
