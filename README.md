@@ -1,19 +1,28 @@
 # زِناد — محاكي الصيد الحلال
 
-تطبيق ويب تقدمي (PWA) بلا مكتبات خارجية: `index.html` صفحة الهبوط، و`game.html` اللعبة.
+محاكي رماية ببنادق الصيد العالمية والشوزن والهوائية، لطرائد وطيور حلال، مع أكاديمية تدريب ومدرّب في الميدان.
+تطبيق ويب تقدمي (PWA) بلا مكتبات خارجية: `index.html` صفحة البرنامج، و`game.html` اللعبة.
+
+- العب الآن: https://abdulrahmanahmedelabed-prog.github.io/zinad/game.html
+- أندرويد APK: https://github.com/abdulrahmanahmedelabed-prog/zinad/releases/latest/download/zinad.apk
+
+## الرخصة — برنامج حر مفتوح المصدر
+زِناد مرخّص بـ **GNU Affero General Public License v3.0 أو أحدث** (`AGPL-3.0-or-later`). انظر ملف [LICENSE](LICENSE).
+لك أن تستخدمه وتنسخه وتعدّله وتوزّعه، بشرط أن تبقى النسخ المعدّلة بالرخصة نفسها، وأن تتيح شيفرتها المصدرية لكل من يستخدمها، **ولو عبر الشبكة** (موقع أو خادم).
 
 ## التشغيل محليًا
 ```bash
-cd zinad && python3 -m http.server 8080
+python3 -m http.server 8080
 ```
 ثم افتح http://localhost:8080
 
-## النشر للجوال (الجيروسكوب والكاميرا والميكروفون تحتاج HTTPS)
-ارفع المجلد كما هو إلى GitHub Pages أو Netlify أو أي استضافة HTTPS، وافتح الرابط من الجوال، ثم «أضف إلى الشاشة الرئيسية».
+## نسخة أندرويد (APK)
+يبنيها سير العمل `.github/workflows/apk.yml` تلقائيًا عند كل تعديل على `main`: يغلّف اللعبة بـ Capacitor (تعمل دون إنترنت) وينشر `zinad.apk` في الإصدار `apk-latest`.
+للتوقيع الثابت أضف سرَّي المستودع `ANDROID_KEYSTORE` (ملف ‎.jks‎ بترميز base64، والاسم المستعار `zinad`) و`ANDROID_KEYSTORE_PASSWORD`؛ وبدونهما يُوقَّع بمفتاح تصحيح.
 
-## ويندوز
-افتح الرابط في Edge أو Chrome ثم «تثبيت التطبيق». لملف ‎.exe‎ أو متجر Microsoft استخدم PWABuilder.
+## ويندوز وآيفون
+- ويندوز: افتح الرابط في Edge أو Chrome ثم «تثبيت التطبيق».
+- آيفون: افتح الرابط في Safari ثم «إضافة إلى الشاشة الرئيسية».
 
-## المتاجر
-- أندرويد وآيفون: Capacitor (`npx cap init` ثم نسخ الملفات إلى `www`).
-
+## المساهمة
+المساهمات مرحّب بها عبر Pull Requests، وتُقبل بالرخصة نفسها (AGPL-3.0-or-later).
