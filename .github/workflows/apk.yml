@@ -17,6 +17,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('.github/workflows/apk.yml') }}
+          restore-keys: gradle-
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - name: Prepare web files
@@ -47,7 +54,8 @@ jobs:
           npx cap sync android
       - name: Build
         working-directory: app/android
-        run: ./gradlew --no-daemon assembleRelease assembleDebug
+        # Maven Central sometimes rate-limits shared runners (HTTP 429): retry with a pause
+        run: for i in 1 2 3 4; do ./gradlew --no-daemon assembleRelease assembleDebug && exit 0; echo "retry $i"; sleep $((i*45)); done; exit 1
       - name: Sign
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE }}
